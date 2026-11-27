@@ -1,4 +1,3 @@
-// Used with `ng build` (production). Put your deployed backend URL here.
 export const environment = {
-  apiUrl: 'https://YOUR-BACKEND-URL/api',
+  apiUrl: 'https://storemanager-f7009.containers.snapdeploy.app/api',
 };
