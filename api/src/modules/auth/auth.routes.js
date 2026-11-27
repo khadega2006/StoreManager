@@ -1,4 +1,5 @@
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
 import { register, login, getMe } from "./auth.controller.js";
 import validate from "../../middleware/validation.middleware.js";
 import { registerSchema, loginSchema } from "./auth.validation.js";
@@ -7,9 +8,21 @@ import loginLimiter from "../../middleware/loginLimiter.js";
 
 const router = Router();
 
-router.post("/register", validate(registerSchema), register);
+// Stops bots from creating thousands of accounts
+const registerLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit: 10,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: {
+        success: false,
+        message: "Too many accounts created from this device. Please try again later."
+    }
+});
 
-router.post("/login",loginLimiter , validate(loginSchema), login);
+router.post("/register", registerLimiter, validate(registerSchema), register);
+
+router.post("/login", loginLimiter, validate(loginSchema), login);
 
 router.get("/me", authenticate, getMe);
 

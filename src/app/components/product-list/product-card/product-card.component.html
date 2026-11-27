@@ -13,8 +13,8 @@
     </ng-template>
     <p class="text-muted small">{{ product.description | truncate:60 }}</p>
     <p class="card-text">{{ product.price | currency }}</p>
-    <!-- Cart (logged in normal users only) -->
-    <div *ngIf="auth.isLoggedIn() && !auth.isAdmin()" class="cart-box mb-2">
+    <!-- Cart (logged in normal users only, and only if the product is in stock) -->
+    <div *ngIf="auth.isLoggedIn() && !auth.isAdmin() && product.stock > 0" class="cart-box mb-2">
       <div class="qty">
         <button type="button" (click)="decrease()">−</button>
         <span>{{ quantity() }}</span>
@@ -30,6 +30,7 @@
     </button>
     
     </div>
+    <p *ngIf="product.stock <= 0" class="text-danger small fw-bold mb-2">Out of stock</p>
     <button class="btn view-btn mt-auto" (click)="onViewDetails()">View Details</button>
   </div>
 </div>

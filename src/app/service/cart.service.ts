@@ -9,6 +9,9 @@ export interface CartItem {
   quantity: number;
 }
 
+// Same limit as the backend (max pieces of one product in an order)
+const MAX_QTY = 20;
+
 @Injectable({ providedIn: 'root' })
 export class CartService {
   items = signal<CartItem[]>([]);
@@ -49,7 +52,9 @@ export class CartService {
 
     const items = exists
       ? this.items().map((i) =>
-          i.id === product.id ? { ...i, quantity: i.quantity + quantity } : i
+          i.id === product.id
+            ? { ...i, quantity: Math.min(i.quantity + quantity, MAX_QTY) }
+            : i
         )
       : [
           ...this.items(),
@@ -58,7 +63,7 @@ export class CartService {
             name: product.name,
             price: product.price,
             image_link: product.image_link,
-            quantity,
+            quantity: Math.min(quantity, MAX_QTY),
           },
         ];
 
@@ -66,7 +71,11 @@ export class CartService {
   }
 
   increase(id: string) {
-    this.save(this.items().map((i) => (i.id === id ? { ...i, quantity: i.quantity + 1 } : i)));
+    this.save(
+      this.items().map((i) =>
+        i.id === id ? { ...i, quantity: Math.min(i.quantity + 1, MAX_QTY) } : i
+      )
+    );
   }
 
   decrease(id: string) {

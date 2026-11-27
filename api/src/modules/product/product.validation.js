@@ -14,6 +14,8 @@ export const createProductSchema = Joi.object({
 
     stock: Joi.number().integer().min(0),
 
+    lowStockThreshold: Joi.number().integer().min(0),
+
     isActive: Joi.boolean()
 }).required();
 
@@ -32,6 +34,8 @@ export const updateProductSchema = Joi.object({
     image: Joi.string().allow(""),
 
     stock: Joi.number().integer().min(0),
+
+    lowStockThreshold: Joi.number().integer().min(0),
 
     isActive: Joi.boolean()
 }).required().min(1);

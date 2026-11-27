@@ -41,6 +41,20 @@
             >
         </div>
 
+        <!-- Stock -->
+        <div class="mb-3">
+            <label>Stock (pieces available)</label>
+            <input
+                type="number"
+                min="0"
+                step="1"
+                class="form-control"
+                name="stock"
+                [(ngModel)]="product.stock"
+                required
+            >
+        </div>
+
         <!-- Category -->
         <div class="mb-3">
             <label>Category</label>

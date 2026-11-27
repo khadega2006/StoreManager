@@ -7,8 +7,11 @@ import AppError from "../../utils/AppError.js";
 import uploadToCloudinary from "../../utils/uploadToCloudinary.js";
 import getPublicId from "../../utils/getPublicId.js";
 import cloudinary from "../../config/cloudinary.js";
+import { restoreStock } from "../../utils/stock.js";
 
 export const createOrder = async (req, res, next) => {
+    let reserved = [];
+
     try {
         const { items, shippingAddress, paymentMethod } = req.body;
 
@@ -33,6 +36,24 @@ export const createOrder = async (req, res, next) => {
             quantity: quantities.get(String(p._id))
         }));
 
+        // Reserve the stock. Each update only matches if there is enough stock (atomic),
+        // so two customers can never buy the last piece together.
+        for (const item of orderItems) {
+            const updated = await Product.findOneAndUpdate(
+                { _id: item.product, isActive: { $ne: false }, stock: { $gte: item.quantity } },
+                { $inc: { stock: -item.quantity } }
+            );
+
+            if (!updated) {
+                throw new AppError(
+                    `"${item.name}" is out of stock or the quantity you asked for is not available`,
+                    400
+                );
+            }
+
+            reserved.push(item);
+        }
+
         const totalPrice = Math.round(
             orderItems.reduce((sum, i) => sum + i.price * i.quantity, 0) * 100
         ) / 100;
@@ -45,6 +66,9 @@ export const createOrder = async (req, res, next) => {
             totalPrice,
             statusHistory: [{ status: "pending", at: new Date() }]
         });
+
+        // The order exists now, so the stock must stay reserved
+        reserved = [];
 
         // Save the address for the next order
         const user = await User.findByIdAndUpdate(
@@ -68,6 +92,12 @@ export const createOrder = async (req, res, next) => {
         });
 
     } catch (error) {
+        // Something failed before the order was saved: give the stock back
+        if (reserved.length) {
+            await restoreStock(reserved).catch((e) =>
+                console.error("Could not restore stock:", e.message)
+            );
+        }
         next(error);
     }
 };
@@ -141,7 +171,17 @@ export const getDeliveredOrders = async (req, res, next) => {
 };
 
 
+// Which status can come after which (an order can never go backwards)
+const ALLOWED_TRANSITIONS = {
+    pending: ["confirmed", "cancelled"],
+    confirmed: ["shipped", "cancelled"],
+    shipped: ["delivered", "cancelled"],
+    delivered: [],
+    cancelled: []
+};
+
 // Admin: change the order status
+
 export const updateOrderStatus = async (req, res, next) => {
     try {
         if (!mongoose.isValidObjectId(req.params.id)) {
@@ -156,16 +196,37 @@ export const updateOrderStatus = async (req, res, next) => {
 
         const { status } = req.body;
 
-        if (order.status !== status) {
-            order.status = status;
-            order.statusHistory.push({ status, at: new Date() });
-            await order.save();
+        if (order.status === status) {
+            return res.status(200).json({
+                status: "success",
+                message: "Order status updated",
+                data: order
+            });
+        }
+
+        if (!ALLOWED_TRANSITIONS[order.status].includes(status)) {
+            return next(new AppError(`An order that is ${order.status} cannot become ${status}`, 400));
+        }
+
+        // Atomic: only matches if nobody changed the status in the meantime
+        const updated = await Order.findOneAndUpdate(
+            { _id: order._id, status: order.status },
+            { status, $push: { statusHistory: { status, at: new Date() } } },
+            { new: true }
+        );
+
+        if (!updated) {
+            return next(new AppError("The order was just changed by someone else, please refresh", 409));
+        }
+
+        if (status === "cancelled") {
+            await restoreStock(updated.items);
         }
 
         res.status(200).json({
             status: "success",
             message: "Order status updated",
-            data: order
+            data: updated
         });
 
     } catch (error) {
@@ -261,6 +322,9 @@ export const cancelOrder = async (req, res, next) => {
         );
 
         if (order) {
+            // Give the pieces back to the stock (runs once, because the update above is atomic)
+            await restoreStock(order.items);
+
             return res.status(200).json({
                 status: "success",
                 message: "Order cancelled",

@@ -37,8 +37,8 @@
           <li>↩️ You can cancel your order within 24 hours</li>
         </ul>
 
-        <!-- Buy (normal users only) -->
-        <div class="buy-box" *ngIf="auth.isLoggedIn() && !auth.isAdmin(); else loginHint">
+        <!-- Buy (normal users only, and only if the product is in stock) -->
+        <div class="buy-box" *ngIf="auth.isLoggedIn() && !auth.isAdmin() && p.stock > 0; else loginHint">
           <div class="qty">
             <button type="button" (click)="decrease()">−</button>
             <span>{{ quantity() }}</span>
@@ -51,6 +51,7 @@
         </div>
 
         <ng-template #loginHint>
+          <p *ngIf="p.stock <= 0" class="text-danger fw-bold">Out of stock</p>
           <p *ngIf="!auth.isLoggedIn()" class="login-hint">
             <a routerLink="/login">Login</a> or <a routerLink="/register">create an account</a> to buy this product.
           </p>

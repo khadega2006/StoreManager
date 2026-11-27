@@ -1,5 +1,6 @@
 import express from "express";
 import cors from "cors";
+import helmet from "helmet";
 import connectDB from "./DB/connection.js";
 import indexRoutes from "./index.routes.js";
 import globalErrorHandler from "./middleware/globalErrorHandler.js";
@@ -13,8 +14,20 @@ const bootstrap = async (PORT) => {
 
     const app = express();
 
-    app.use(cors());
-    app.use(express.json());
+    // Needed when the API is behind a proxy (Render / Railway / ...), otherwise the
+    // login limiter sees ONE ip for all users. Set it to the number of proxies in front of the API.
+    app.set("trust proxy", 1);
+
+    app.use(helmet());
+
+    // Only your own frontend can call the API from a browser
+    app.use(cors({
+        origin: (process.env.CORS_ORIGINS || "http://localhost:4200")
+            .split(",")
+            .map((o) => o.trim())
+    }));
+
+    app.use(express.json({ limit: "100kb" }));
 
     await connectDB();
     await seedAdmin();

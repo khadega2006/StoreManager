@@ -1,4 +1,3 @@
-
 import Product from "../../DB/models/product.model.js";
 import AppError from "../../utils/AppError.js";
 import uploadToCloudinary from "../../utils/uploadToCloudinary.js";
@@ -26,7 +25,8 @@ const SORT_OPTIONS = {
 
 export const getProducts = async (req, res, next) => {
     try {
-        const filter = {};
+        // Disabled products (isActive: false) are hidden from the store
+        const filter = { isActive: { $ne: false } };
 
         if (req.query.category) {
             const category = String(req.query.category).trim();
@@ -67,7 +67,10 @@ export const getProductById = async (req, res, next) => {
     try {
         if (!checkId(req.params.id, next)) return;
 
-        const product = await Product.findById(req.params.id);
+        const product = await Product.findOne({
+            _id: req.params.id,
+            isActive: { $ne: false }
+        });
 
         if (!product) {
             return next(new AppError("Product not found", 404));
@@ -121,20 +124,13 @@ export const updateProduct = async (req, res, next) => {
         }
 
         const updatedData = { ...req.body };
+        let oldImage = "";
 
         if (req.file) {
-            // Upload new image
+            // Upload the new image first
             const result = await uploadToCloudinary(req.file.buffer);
 
-            // Delete old image
-            if (product.image) {
-                const publicId = getPublicId(product.image);
-
-                if (publicId) {
-                    await cloudinary.uploader.destroy(publicId);
-                }
-            }
-
+            oldImage = product.image;
             updatedData.image = result.secure_url;
         }
 
@@ -146,6 +142,17 @@ export const updateProduct = async (req, res, next) => {
                 runValidators: true
             }
         );
+
+        // Delete the old image only AFTER the update succeeded
+        if (oldImage) {
+            const publicId = getPublicId(oldImage);
+
+            if (publicId) {
+                await cloudinary.uploader.destroy(publicId).catch((error) =>
+                    console.error("Cloudinary delete error:", error.message)
+                );
+            }
+        }
 
         res.status(200).json({
             status: "success",

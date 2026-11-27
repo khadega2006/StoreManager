@@ -19,8 +19,10 @@ export class ProductCardComponent {
 
   constructor(public auth: AuthService, private cart: CartService) {}
 
+  // The customer can't pick more than the stock (and never more than 20)
   increase() {
-    this.quantity.update((q) => q + 1);
+    const max = Math.min(this.product?.stock ?? 20, 20);
+    this.quantity.update((q) => Math.min(q + 1, max));
   }
 
   decrease() {

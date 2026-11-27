@@ -14,7 +14,7 @@ import { CATEGORIES } from '../../constants/categories';
 })
 export class AddProduct implements OnInit {
   categories = [...CATEGORIES];
-  product = { name: '', brand: '', price: 0, category: '', description: '' };
+  product = { name: '', brand: '', price: 0, category: '', description: '', stock: 0 };
   imageFile: File | null = null;
   currentImage = '';
 
@@ -44,6 +44,7 @@ export class AddProduct implements OnInit {
             price: p.price,
             category: match ?? p.category,
             description: p.description,
+            stock: p.stock ?? 0,
           };
           this.currentImage = p.image || '';
           this.cdr.detectChanges(); // refresh the form with the loaded product
@@ -71,6 +72,7 @@ export class AddProduct implements OnInit {
     formData.append('price', String(this.product.price));
     formData.append('category', this.product.category);
     formData.append('description', this.product.description);
+    formData.append('stock', String(this.product.stock));
     if (this.imageFile) formData.append('image', this.imageFile);
 
     const request = this.editId
